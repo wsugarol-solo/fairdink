@@ -256,6 +256,7 @@ export function parsedToPlayer(
     pointsAgainst: 0,
     partnersPlayed: {},
     opponentsPlayed: {},
+    fixedPartnerId: null,
   };
 }
 

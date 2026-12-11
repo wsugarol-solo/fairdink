@@ -74,6 +74,39 @@ function socialMixPairing(
   return bestPairing;
 }
 
+function findFixedPair(group: [Player, Player, Player, Player]): [Player, Player] | null {
+  for (let i = 0; i < 4; i++) {
+    for (let j = i + 1; j < 4; j++) {
+      if (group[i].fixedPartnerId && group[i].fixedPartnerId === group[j].id) {
+        return [group[i], group[j]];
+      }
+    }
+  }
+  return null;
+}
+
+function assembleGroup(eligible: Player[]): [Player, Player, Player, Player] | null {
+  if (eligible.length < 4) return null;
+  const group = eligible.slice(0, 4) as [Player, Player, Player, Player];
+
+  // If a fixed pair already exists in the top 4, return as-is
+  if (findFixedPair(group)) return group;
+
+  // Try to pull a missing fixed partner from further down the eligible list
+  for (let i = 0; i < 4; i++) {
+    const p = group[i];
+    if (!p.fixedPartnerId) continue;
+    if (group.some((q) => q.id === p.fixedPartnerId)) continue;
+    const partnerIdx = eligible.findIndex((e) => e.id === p.fixedPartnerId);
+    if (partnerIdx === -1) continue; // partner not in eligible list
+    // Replace slot 3 with the partner (slot 3 has lowest priority among the 4)
+    group[3] = eligible[partnerIdx];
+    return group;
+  }
+
+  return group;
+}
+
 export function buildMatch(
   courtId: string,
   eligible: Player[],
@@ -81,12 +114,19 @@ export function buildMatch(
   kotcRankBoost: boolean,
 ): Match | null {
   if (eligible.length < 4) return null;
-  const group = eligible.slice(0, 4) as [Player, Player, Player, Player];
+  const group = assembleGroup(eligible);
+  if (!group) return null;
 
   let team1: [Player, Player];
   let team2: [Player, Player];
 
-  if (settings.rotationMode === 'SOCIAL_MIX') {
+  // Fixed partners always stay on the same team
+  const fixedPair = findFixedPair(group);
+  if (fixedPair) {
+    const others = group.filter((p) => p.id !== fixedPair[0].id && p.id !== fixedPair[1].id) as [Player, Player];
+    team1 = fixedPair;
+    team2 = others;
+  } else if (settings.rotationMode === 'SOCIAL_MIX') {
     [team1, team2] = socialMixPairing(group, settings.skillBalancing, settings.ratingMode);
   } else {
     // KOTC: simply split by priority; split previous partners

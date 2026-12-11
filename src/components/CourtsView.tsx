@@ -7,14 +7,13 @@ import { ConfirmRemoveCourtModal } from './ConfirmRemoveCourtModal';
 import { AddPlayerModal } from './AddPlayerModal';
 import { SchedulePreviewModal } from './SchedulePreviewModal';
 import { PlayerAvatar } from './PlayerAvatar';
-import { sortedEligible, buildMatch } from '../engine/matchmaker';
-import type { Match } from '../types';
+import { sortedEligible } from '../engine/matchmaker';
 
 export function CourtsView() {
   const courts = useSessionStore((s) => s.courts);
   const players = useSessionStore((s) => s.players);
-  const settings = useSessionStore((s) => s.settings);
   const setPlayerStatus = useSessionStore((s) => s.setPlayerStatus);
+  const removePlayer = useSessionStore((s) => s.removePlayer);
   const addCourt = useSessionStore((s) => s.addCourt);
   const sessionCode = useSessionStore((s) => s.sessionCode);
   const pendingCheckIns = useSessionStore((s) => s.pendingCheckIns);
@@ -22,10 +21,30 @@ export function CourtsView() {
   const approveCheckIn = useSessionStore((s) => s.approveCheckIn);
   const rejectCheckIn = useSessionStore((s) => s.rejectCheckIn);
 
+
+  const setFixedPartner = useSessionStore((s) => s.setFixedPartner);
+
   const [swapTarget, setSwapTarget] = useState<{ player: Player; courtId: string } | null>(null);
   const [removeCourtId, setRemoveCourtId] = useState<string | null>(null);
   const [showAddPlayer, setShowAddPlayer] = useState(false);
   const [showSchedule, setShowSchedule] = useState(false);
+  const [linkingId, setLinkingId] = useState<string | null>(null);
+  const [showPartners, setShowPartners] = useState(false);
+
+  function handleLinkClick(playerId: string) {
+    if (linkingId === null) {
+      setLinkingId(playerId);
+    } else if (linkingId === playerId) {
+      setLinkingId(null);
+    } else {
+      const player = players.find((p) => p.id === linkingId);
+      if (player?.fixedPartnerId) setFixedPartner(player.fixedPartnerId, null);
+      const target = players.find((p) => p.id === playerId);
+      if (target?.fixedPartnerId) setFixedPartner(target.fixedPartnerId, null);
+      setFixedPartner(linkingId, playerId);
+      setLinkingId(null);
+    }
+  }
 
   // Poll for pending check-ins every 5 seconds
   useEffect(() => {
@@ -48,29 +67,6 @@ export function CourtsView() {
   const eligible = sortedEligible(players, courts);
   const bench = players.filter((p) => p.status === 'active');
   const paused = players.filter((p) => p.status === 'paused');
-  const playingIds = new Set(
-    courts.flatMap((c) =>
-      c.activeMatch ? [...c.activeMatch.team1.players, ...c.activeMatch.team2.players].map((p) => p.id) : []
-    )
-  );
-
-  // For each empty court, predict the next match teams (accounting for courts already claimed)
-  const predictedMatches = new Map<string, Match>();
-  const previewClaimedIds = new Set<string>(playingIds);
-  for (let ci = 0; ci < courts.length; ci++) {
-    const court = courts[ci];
-    if (!court.activeMatch) {
-      const withClaimed = players.map((p) =>
-        previewClaimedIds.has(p.id) ? { ...p, status: 'playing' as const } : p,
-      );
-      const elig = sortedEligible(withClaimed, courts);
-      const match = buildMatch(court.id, elig, settings, ci === 0);
-      if (match) {
-        predictedMatches.set(court.id, match);
-        [...match.team1.players, ...match.team2.players].forEach((p) => previewClaimedIds.add(p.id));
-      }
-    }
-  }
 
   return (
     <div className="p-4 flex flex-col gap-4">
@@ -80,7 +76,6 @@ export function CourtsView() {
           <CourtCard
             key={court.id}
             court={court}
-            predictedMatch={predictedMatches.get(court.id) ?? null}
             onSwapPlayer={(player, courtId) => setSwapTarget({ player, courtId })}
             onRemoveCourt={(courtId, hasPlayers) => {
               if (hasPlayers) {
@@ -171,7 +166,11 @@ export function CourtsView() {
                   {p.manualSwapBoost && (
                     <span className="text-xs bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded font-semibold">⚡ #1</span>
                   )}
-                  <span className="text-xs text-slate-400 dark:text-slate-500">GP:{p.gamesPlayed} W:{p.roundsWaited}</span>
+                  <button
+                    className="text-slate-300 dark:text-slate-600 hover:text-red-500 dark:hover:text-red-400 transition-colors text-base leading-none px-1"
+                    title="Remove player"
+                    onClick={() => removePlayer(p.id)}
+                  >✕</button>
                 </div>
               ))}
             </div>
@@ -195,6 +194,73 @@ export function CourtsView() {
                 </div>
               ))}
             </div>
+          </div>
+        )}
+      </div>
+
+
+      {/* Partner linking */}
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <button
+          className="w-full flex items-center justify-between px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+          onClick={() => setShowPartners(!showPartners)}
+        >
+          <span>Linked Partners</span>
+          <span className="text-slate-400 dark:text-slate-500">{showPartners ? '▲' : '▼'}</span>
+        </button>
+        {showPartners && (
+          <div className="border-t border-slate-100 dark:border-slate-800">
+            {linkingId && (
+              <div className="bg-blue-50 dark:bg-blue-900/30 border-b border-blue-100 dark:border-blue-800 px-4 py-2.5 text-sm text-blue-700 dark:text-blue-300 flex items-center justify-between">
+                <span>Tap a player to pair with <strong>{players.find((p) => p.id === linkingId)?.name}</strong></span>
+                <button className="text-xs text-blue-500 hover:underline ml-3" onClick={() => setLinkingId(null)}>Cancel</button>
+              </div>
+            )}
+            {players.length === 0 ? (
+              <p className="text-sm text-slate-400 dark:text-slate-500 px-4 py-4 text-center">No players in session.</p>
+            ) : (
+              <div className="flex flex-col">
+                {players.map((p) => {
+                  const partner = p.fixedPartnerId ? players.find((x) => x.id === p.fixedPartnerId) : null;
+                  const isLinking = linkingId === p.id;
+                  const isLinkTarget = linkingId !== null && linkingId !== p.id;
+                  return (
+                    <div
+                      key={p.id}
+                      className={`flex items-center gap-3 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 last:border-b-0 transition-colors ${
+                        isLinking ? 'bg-blue-50 dark:bg-blue-900/20' :
+                        isLinkTarget ? 'hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer' :
+                        'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                      }`}
+                      onClick={isLinkTarget ? () => handleLinkClick(p.id) : undefined}
+                    >
+                      <PlayerAvatar name={p.name} size="sm" />
+                      <span className="flex-1 text-sm font-medium text-slate-800 dark:text-slate-100">{p.name}</span>
+                      {partner && (
+                        <span className="inline-flex items-center gap-1 text-xs bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 rounded-full px-2 py-0.5">
+                          🔗 {partner.name}
+                          <button
+                            className="ml-0.5 hover:text-red-500 transition-colors"
+                            onClick={(e) => { e.stopPropagation(); setFixedPartner(p.id, null); }}
+                          >✕</button>
+                        </span>
+                      )}
+                      {!isLinkTarget && (
+                        <button
+                          className={`text-xs px-2 py-0.5 rounded font-semibold transition-colors ${
+                            isLinking ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400' :
+                            p.fixedPartnerId ? 'bg-slate-100 dark:bg-slate-800 text-slate-300 dark:text-slate-600 cursor-not-allowed' :
+                            'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-purple-500 dark:hover:text-purple-400'
+                          }`}
+                          disabled={!!p.fixedPartnerId && !isLinking}
+                          onClick={(e) => { e.stopPropagation(); handleLinkClick(p.id); }}
+                        >LINK</button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>

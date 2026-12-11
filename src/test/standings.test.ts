@@ -21,6 +21,7 @@ function makePlayer(overrides: Partial<Player> = {}): Player {
     pointsAgainst: 0,
     partnersPlayed: {},
     opponentsPlayed: {},
+    fixedPartnerId: null,
     ...overrides,
   };
 }

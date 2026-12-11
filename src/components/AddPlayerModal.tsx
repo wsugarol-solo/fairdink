@@ -34,6 +34,7 @@ export function AddPlayerModal({ onClose }: Props) {
       pointsAgainst: 0,
       partnersPlayed: {},
       opponentsPlayed: {},
+      fixedPartnerId: null,
     });
     if (andAnother) {
       setName('');

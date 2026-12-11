@@ -1,7 +1,7 @@
 export type RatingMode = 'OFF' | 'SCALE_1_5' | 'DUPR';
 export type RotationMode = 'SOCIAL_MIX' | 'KOTC';
 export type PaymentMethod = 'Cash' | 'GCash' | 'Maya' | 'Bank';
-export type PlayerStatus = 'active' | 'paused' | 'playing';
+export type PlayerStatus = 'active' | 'paused' | 'playing' | 'slotted';
 
 export interface Player {
   id: string;
@@ -21,6 +21,7 @@ export interface Player {
   pointsAgainst: number;
   partnersPlayed: Record<string, number>;
   opponentsPlayed: Record<string, number>;
+  fixedPartnerId: string | null;
 }
 
 export interface Team {
@@ -41,6 +42,7 @@ export interface Court {
   id: string;
   name: string;
   activeMatch: Match | null;
+  slots: (Player | null)[];
 }
 
 export interface Settings {

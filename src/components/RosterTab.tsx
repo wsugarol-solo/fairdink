@@ -12,16 +12,36 @@ export function RosterTab() {
   const removePlayer = useSessionStore((s) => s.removePlayer);
   const bulkAddPlayers = useSessionStore((s) => s.bulkAddPlayers);
   const updateSettings = useSessionStore((s) => s.updateSettings);
+  const setFixedPartner = useSessionStore((s) => s.setFixedPartner);
+  const generateDemoPlayers = useSessionStore((s) => s.generateDemoPlayers);
+  const clearPlayers = useSessionStore((s) => s.clearPlayers);
 
   const [filter, setFilter] = useState<Filter>('All');
   const [bulkText, setBulkText] = useState('');
   const [showBulk, setShowBulk] = useState(false);
   const [editingFee, setEditingFee] = useState(false);
   const [feeVal, setFeeVal] = useState(String(settings.sessionFee));
+  const [linkingId, setLinkingId] = useState<string | null>(null);
+
+  function handleLinkClick(playerId: string) {
+    if (linkingId === null) {
+      setLinkingId(playerId);
+    } else if (linkingId === playerId) {
+      setLinkingId(null);
+    } else {
+      // Clear both players' previous partners before linking
+      const player = players.find((p) => p.id === linkingId);
+      if (player?.fixedPartnerId) setFixedPartner(player.fixedPartnerId, null);
+      const target = players.find((p) => p.id === playerId);
+      if (target?.fixedPartnerId) setFixedPartner(target.fixedPartnerId, null);
+      setFixedPartner(linkingId, playerId);
+      setLinkingId(null);
+    }
+  }
 
   const filtered = players.filter((p) => {
     if (filter === 'Unpaid') return !p.paid;
-    if (filter === 'Active') return p.status === 'active' || p.status === 'playing';
+    if (filter === 'Active') return p.status === 'active' || p.status === 'playing' || p.status === 'slotted';
     if (filter === 'Paused') return p.status === 'paused';
     return true;
   });
@@ -86,12 +106,28 @@ export function RosterTab() {
             {f}
           </button>
         ))}
-        <button
-          className="ml-auto text-sm px-3 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg transition-colors"
-          onClick={() => setShowBulk(!showBulk)}
-        >
-          Bulk Add
-        </button>
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            className="text-sm px-3 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg transition-colors"
+            onClick={() => setShowBulk(!showBulk)}
+          >
+            Bulk Add
+          </button>
+          <button
+            className="text-sm px-3 py-1 bg-indigo-100 dark:bg-indigo-900/40 hover:bg-indigo-200 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 rounded-lg transition-colors font-semibold"
+            onClick={generateDemoPlayers}
+          >
+            Generate Players
+          </button>
+          {players.length > 0 && (
+            <button
+              className="text-sm px-3 py-1 bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/40 text-red-500 dark:text-red-400 rounded-lg transition-colors"
+              onClick={() => { if (confirm('Clear all players and reset courts?')) clearPlayers(); }}
+            >
+              Clear All
+            </button>
+          )}
+        </div>
       </div>
 
       {showBulk && (
@@ -109,42 +145,86 @@ export function RosterTab() {
         </div>
       )}
 
+      {linkingId && (
+        <div className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-700 rounded-xl px-4 py-2.5 text-sm text-blue-700 dark:text-blue-300 flex items-center justify-between">
+          <span>Tap another player to pair with <strong>{players.find((p) => p.id === linkingId)?.name}</strong></span>
+          <button className="text-xs text-blue-500 hover:underline ml-3" onClick={() => setLinkingId(null)}>Cancel</button>
+        </div>
+      )}
+
       {/* Player list */}
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
         {filtered.length === 0 ? (
           <div className="text-center py-10 text-sm text-slate-400 dark:text-slate-500">No players match this filter.</div>
         ) : (
           <div className="flex flex-col">
-            {filtered.map((p) => (
-              <div key={p.id} className="flex items-center gap-3 px-4 py-3 border-b border-slate-100 dark:border-slate-800 last:border-b-0 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                <PlayerAvatar name={p.name} size="md" />
-                <div className="flex-1 min-w-0">
-                  <div className="font-semibold text-sm text-slate-800 dark:text-slate-100 truncate">{p.name}</div>
-                  <div className="text-xs text-slate-400 dark:text-slate-500">GP:{p.gamesPlayed} · {p.wins}–{p.losses}</div>
-                </div>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${
-                  p.status === 'playing' ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400' :
-                  p.status === 'active' ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400' :
-                  'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                }`}>
-                  {p.status === 'playing' ? 'On Court' : p.status === 'active' ? 'Queue' : 'Resting'}
-                </span>
-                <button
-                  className={`text-xs px-2 py-0.5 rounded font-semibold transition-colors shrink-0 ${p.paid ? 'bg-green-500 hover:bg-green-600 text-white' : 'border border-red-400 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20'}`}
-                  onClick={() => setPlayerPaid(p.id, !p.paid, null)}
+            {filtered.map((p) => {
+              const partner = p.fixedPartnerId ? players.find((x) => x.id === p.fixedPartnerId) : null;
+              const isLinking = linkingId === p.id;
+              const isLinkTarget = linkingId !== null && linkingId !== p.id;
+              return (
+                <div
+                  key={p.id}
+                  className={`flex items-center gap-3 px-4 py-3 border-b border-slate-100 dark:border-slate-800 last:border-b-0 transition-colors ${
+                    isLinking ? 'bg-blue-50 dark:bg-blue-900/20' :
+                    isLinkTarget ? 'hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer' :
+                    'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                  }`}
+                  onClick={isLinkTarget ? () => handleLinkClick(p.id) : undefined}
                 >
-                  {p.paid ? 'PAID' : 'UNPAID'}
-                </button>
-                <div className="flex items-center gap-1 shrink-0">
-                  {p.status === 'paused' ? (
-                    <button className="text-xs text-green-600 dark:text-green-400 hover:underline font-medium" onClick={() => setPlayerStatus(p.id, 'active')}>Rejoin</button>
-                  ) : p.status === 'active' ? (
-                    <button className="text-xs text-slate-400 hover:underline" onClick={() => setPlayerStatus(p.id, 'paused')}>Rest</button>
-                  ) : null}
-                  <button className="text-xs text-slate-300 dark:text-slate-600 hover:text-red-400 dark:hover:text-red-400 ml-1 transition-colors" onClick={() => removePlayer(p.id)}>✕</button>
+                  <PlayerAvatar name={p.name} size="md" />
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold text-sm text-slate-800 dark:text-slate-100 truncate">{p.name}</div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs text-slate-400 dark:text-slate-500">GP:{p.gamesPlayed} · {p.wins}–{p.losses}</span>
+                      {partner && (
+                        <span className="inline-flex items-center gap-1 text-xs bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 rounded-full px-2 py-0.5">
+                          🔗 {partner.name}
+                          <button
+                            className="ml-0.5 hover:text-red-500 transition-colors"
+                            onClick={(e) => { e.stopPropagation(); setFixedPartner(p.id, null); }}
+                            title="Unlink partner"
+                          >✕</button>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {!isLinkTarget && (
+                      <button
+                        className={`text-xs px-2 py-0.5 rounded font-semibold transition-colors ${
+                          isLinking ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400' :
+                          p.fixedPartnerId && !isLinking ? 'bg-slate-100 dark:bg-slate-800 text-slate-300 dark:text-slate-600 cursor-not-allowed' :
+                          'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-purple-500 dark:hover:text-purple-400'
+                        }`}
+                        title={isLinking ? 'Cancel linking' : p.fixedPartnerId ? 'Already linked — unlink first' : 'Link fixed partner'}
+                        disabled={!!p.fixedPartnerId && !isLinking}
+                        onClick={(e) => { e.stopPropagation(); handleLinkClick(p.id); }}
+                      >LINK</button>
+                    )}
+                    {p.status === 'paused' ? (
+                      <button className="text-xs text-green-600 dark:text-green-400 hover:underline font-medium" onClick={(e) => { e.stopPropagation(); setPlayerStatus(p.id, 'active'); }}>Rejoin</button>
+                    ) : null}
+                    <button className="text-xs px-2 py-0.5 rounded font-semibold bg-red-100 dark:bg-red-900/30 text-red-500 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-900/50 ml-1 transition-colors" onClick={(e) => { e.stopPropagation(); removePlayer(p.id); }}>✕</button>
+                  </div>
+                  {p.status !== 'active' && (
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${
+                      p.status === 'playing' ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400' :
+                      p.status === 'slotted' ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400' :
+                      'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                    }`}>
+                      {p.status === 'playing' ? 'On Court' : p.status === 'slotted' ? 'In Slot' : 'Resting'}
+                    </span>
+                  )}
+                  <button
+                    className={`text-xs px-2 py-0.5 rounded font-semibold transition-colors shrink-0 ${p.paid ? 'bg-green-500 hover:bg-green-600 text-white' : 'border border-red-400 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20'}`}
+                    onClick={(e) => { e.stopPropagation(); setPlayerPaid(p.id, !p.paid, null); }}
+                  >
+                    {p.paid ? 'PAID' : 'UNPAID'}
+                  </button>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Court, Match, Player } from '../types';
+import type { Court, Player } from '../types';
 import { useSessionStore } from '../store/useSessionStore';
 import { PlayerAvatar } from './PlayerAvatar';
 
@@ -7,10 +7,9 @@ interface Props {
   court: Court;
   onSwapPlayer: (player: Player, courtId: string) => void;
   onRemoveCourt: (courtId: string, hasPlayers: boolean) => void;
-  predictedMatch: Match | null;
 }
 
-export function CourtCard({ court, onSwapPlayer, onRemoveCourt, predictedMatch }: Props) {
+export function CourtCard({ court, onSwapPlayer, onRemoveCourt }: Props) {
   const startMatch = useSessionStore((s) => s.startMatch);
   const courts = useSessionStore((s) => s.courts);
   const scoringMatch = useSessionStore((s) => s.settings.scoringMatch);
@@ -75,10 +74,11 @@ export function CourtCard({ court, onSwapPlayer, onRemoveCourt, predictedMatch }
                     <PlayerAvatar name={p.name} size="sm" />
                     <span className="flex-1 text-sm font-medium text-slate-800 dark:text-slate-100 truncate">{p.name}</span>
                     <button
-                      className="text-xs text-slate-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-lime-400 transition-colors"
+                      title="Swap / remove player"
+                      className="text-base leading-none text-slate-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-lime-400 transition-colors"
                       onClick={() => onSwapPlayer(p, court.id)}
                     >
-                      Swap
+                      ⇄
                     </button>
                   </div>
                 ))}
@@ -149,37 +149,12 @@ export function CourtCard({ court, onSwapPlayer, onRemoveCourt, predictedMatch }
             )}
           </div>
         </div>
-      ) : predictedMatch ? (
-        <div className="flex flex-col flex-1">
-          {/* Predicted teams */}
-          <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800 flex-1">
-            {([predictedMatch.team1.players, predictedMatch.team2.players] as const).map((team, ti) => (
-              <div key={ti} className="px-4 py-3 flex flex-col gap-2">
-                <div className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide">Team {ti + 1}</div>
-                {team.map((p) => (
-                  <div key={p.id} className="flex items-center gap-2">
-                    <PlayerAvatar name={p.name} size="sm" />
-                    <span className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">{p.name}</span>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-          <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800">
-            <button
-              className="w-full px-5 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-semibold transition-colors"
-              onClick={() => startMatch(court.id)}
-            >
-              ▶ Start Match
-            </button>
-          </div>
-        </div>
       ) : (
-        <div className="flex flex-col items-center justify-center gap-3 py-8 px-4 flex-1">
-          <p className="text-sm text-slate-400 dark:text-slate-500">No players in queue</p>
+        <div className="flex flex-col flex-1 items-center justify-center px-4 py-6 gap-3">
+          <p className="text-sm text-slate-400 dark:text-slate-500">Court is open</p>
           <button
-            disabled
-            className="px-5 py-2 bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 rounded-lg text-sm font-semibold cursor-not-allowed"
+            className="px-5 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-semibold transition-colors"
+            onClick={() => startMatch(court.id)}
           >
             ▶ Start Match
           </button>

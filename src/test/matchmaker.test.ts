@@ -26,12 +26,13 @@ function makePlayer(overrides: Partial<Player> = {}): Player {
     pointsAgainst: 0,
     partnersPlayed: {},
     opponentsPlayed: {},
+    fixedPartnerId: null,
     ...overrides,
   };
 }
 
 function makeCourt(overrides: Partial<Court> = {}): Court {
-  return { id: crypto.randomUUID(), name: 'Court 1', activeMatch: null, ...overrides };
+  return { id: crypto.randomUUID(), name: 'Court 1', activeMatch: null, slots: [null, null, null, null], ...overrides };
 }
 
 describe('maxFairWait', () => {
