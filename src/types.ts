@@ -57,6 +57,7 @@ export interface Settings {
   sessionName: string;
   ratingsHidden: boolean;
   scoringMatch: boolean;
+  gameDuration: number; // minutes per game
 }
 
 export interface SessionState {

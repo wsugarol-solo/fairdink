@@ -21,6 +21,7 @@ function defaultSettings(): Settings {
     sessionName: '',
     ratingsHidden: false,
     scoringMatch: false,
+    gameDuration: 15,
   };
 }
 

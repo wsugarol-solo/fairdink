@@ -109,6 +109,17 @@ export function SettingsTab() {
           />
           Scoring Match (enter scores instead of Win/Lose)
         </label>
+        <div className="flex items-center gap-3 pt-1 border-t border-gray-100 dark:border-gray-700">
+          <label className="text-sm dark:text-gray-200 flex-1">Game Duration (minutes)</label>
+          <input
+            type="number"
+            min={1}
+            max={60}
+            className="w-20 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-sm dark:bg-gray-700 dark:text-white text-right"
+            value={settings.gameDuration}
+            onChange={(e) => updateSettings({ gameDuration: Math.max(1, parseInt(e.target.value) || 15) })}
+          />
+        </div>
       </section>
 
       {/* Ratings */}
