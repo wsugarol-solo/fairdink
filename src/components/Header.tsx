@@ -6,8 +6,12 @@ export function Header() {
   const toggleDarkMode = useSessionStore((s) => s.toggleDarkMode);
   const settings = useSessionStore((s) => s.settings);
   const endMeet = useSessionStore((s) => s.endMeet);
+  const sessionCode = useSessionStore((s) => s.sessionCode);
 
   const [confirmEnd, setConfirmEnd] = useState(false);
+
+  const checkInUrl = `${window.location.origin}/checkin/${sessionCode}`;
+  const liveViewUrl = `${window.location.origin}/live/${sessionCode}`;
 
   return (
     <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-sm px-4 py-3 flex items-center gap-3">
@@ -34,21 +38,44 @@ export function Header() {
 
       {/* Actions */}
       <div className="flex items-center gap-2 shrink-0">
-        {/* Game Mode badge */}
-        <span className="hidden sm:inline text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
+        {/* Game Mode button */}
+        <button
+          className="hidden sm:inline-flex items-center text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 transition-colors"
+          title="Game Mode"
+        >
           {settings.rotationMode === 'KOTC' ? 'King of Court' : 'Social Mix'}
-        </span>
+        </button>
+
+        {/* Online Check-in button */}
+        <button
+          className="hidden sm:inline-flex items-center text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 transition-colors"
+          onClick={() => window.open(checkInUrl, '_blank')}
+          title="Open Online Check-in"
+        >
+          Online Check-in
+        </button>
+
+        {/* Live View button */}
+        <button
+          className="hidden sm:inline-flex items-center text-xs font-semibold px-3 py-1.5 rounded-lg bg-violet-50 dark:bg-violet-900/20 hover:bg-violet-100 dark:hover:bg-violet-900/40 text-violet-600 dark:text-violet-400 border border-violet-200 dark:border-violet-800 transition-colors"
+          onClick={() => window.open(liveViewUrl, '_blank')}
+          title="Open Live View"
+        >
+          Live View
+        </button>
+
+        {/* END button */}
         {confirmEnd ? (
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-slate-500 dark:text-slate-400">End meet?</span>
             <button
-              className="text-xs px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold transition-colors"
+              className="text-xs px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold transition-colors"
               onClick={() => { endMeet(); setConfirmEnd(false); }}
             >
               Yes
             </button>
             <button
-              className="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-semibold transition-colors"
+              className="text-xs px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-semibold transition-colors"
               onClick={() => setConfirmEnd(false)}
             >
               No
@@ -59,7 +86,7 @@ export function Header() {
             className="text-xs px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/40 text-red-600 dark:text-red-400 font-semibold border border-red-200 dark:border-red-800 transition-colors"
             onClick={() => setConfirmEnd(true)}
           >
-            End Meet
+            END
           </button>
         )}
 

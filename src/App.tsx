@@ -8,12 +8,17 @@ import { SettingsTab } from './components/SettingsTab';
 import { FinalStandingsView } from './components/FinalStandingsView';
 import { ToastBanner } from './components/ToastBanner';
 import { CheckInPage } from './components/CheckInPage';
+import { LiveView } from './components/LiveView';
 
 type Tab = 'courts' | 'roster' | 'standings' | 'settings';
 
 // Detect /checkin/:code URL
 const pathMatch = window.location.pathname.match(/^\/checkin\/([A-Z0-9]{4,8})$/i);
 const checkInCode = pathMatch ? pathMatch[1].toUpperCase() : null;
+
+// Detect /live/:code URL
+const liveMatch = window.location.pathname.match(/^\/live\/([A-Z0-9]{4,8})$/i);
+const liveCode = liveMatch ? liveMatch[1].toUpperCase() : null;
 
 export default function App() {
   const darkMode = useSessionStore((s) => s.darkMode);
@@ -28,6 +33,11 @@ export default function App() {
   // Check-in page (player-facing)
   if (checkInCode) {
     return <CheckInPage sessionCode={checkInCode} />;
+  }
+
+  // Live view (display screen)
+  if (liveCode) {
+    return <LiveView />;
   }
 
   if (meetEnded) {
