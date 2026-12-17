@@ -22,6 +22,8 @@ function makePlayer(overrides: Partial<Player> = {}): Player {
     partnersPlayed: {},
     opponentsPlayed: {},
     fixedPartnerId: null,
+    restGamesRemaining: 0,
+    queuedAt: Date.now(),
     ...overrides,
   };
 }

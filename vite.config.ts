@@ -20,8 +20,8 @@ export default defineConfig({
         ],
       },
       manifest: {
-        name: 'FairDink Queue',
-        short_name: 'FairDink',
+        name: 'DinkDeck Queue',
+        short_name: 'DinkDeck',
         description: 'Pickleball open-play queue manager',
         theme_color: '#16a34a',
         background_color: '#ffffff',

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Court, Player } from '../types';
 import { useSessionStore } from '../store/useSessionStore';
 import { PlayerAvatar } from './PlayerAvatar';
+import { AssignModal } from './AssignModal';
 
 interface Props {
   court: Court;
@@ -12,11 +13,14 @@ interface Props {
 export function CourtCard({ court, onSwapPlayer, onRemoveCourt }: Props) {
   const startMatch = useSessionStore((s) => s.startMatch);
   const courts = useSessionStore((s) => s.courts);
+  const setCourtSlot = useSessionStore((s) => s.setCourtSlot);
+  const removeFromSlot = useSessionStore((s) => s.removeFromSlot);
   const scoringMatch = useSessionStore((s) => s.settings.scoringMatch);
   const [editingName, setEditingName] = useState(false);
   const [nameVal, setNameVal] = useState(court.name);
   const renameCourt = useSessionStore((s) => s.renameCourt);
   const [showResult, setShowResult] = useState(false);
+  const [assignSlot, setAssignSlot] = useState<number | null>(null);
   const [s1, setS1] = useState('11');
   const [s2, setS2] = useState('7');
   const endMatch = useSessionStore((s) => s.endMatch);
@@ -74,11 +78,18 @@ export function CourtCard({ court, onSwapPlayer, onRemoveCourt }: Props) {
                     <PlayerAvatar name={p.name} size="sm" />
                     <span className="flex-1 text-sm font-medium text-slate-800 dark:text-slate-100 truncate">{p.name}</span>
                     <button
-                      title="Swap / remove player"
+                      title="Swap player"
                       className="text-base leading-none text-slate-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-lime-400 transition-colors"
                       onClick={() => onSwapPlayer(p, court.id)}
                     >
                       ⇄
+                    </button>
+                    <button
+                      title="Remove from court"
+                      className="text-xs leading-none text-slate-300 dark:text-slate-600 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                      onClick={() => removeFromSlot(p.id, 'bump')}
+                    >
+                      ✕
                     </button>
                   </div>
                 ))}
@@ -149,16 +160,87 @@ export function CourtCard({ court, onSwapPlayer, onRemoveCourt }: Props) {
             )}
           </div>
         </div>
-      ) : (
-        <div className="flex flex-col flex-1 items-center justify-center px-4 py-6 gap-3">
-          <p className="text-sm text-slate-400 dark:text-slate-500">Court is open</p>
-          <button
-            className="px-5 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-semibold transition-colors"
-            onClick={() => startMatch(court.id)}
-          >
-            ▶ Start Match
-          </button>
-        </div>
+      ) : (() => {
+        const filledSlots = court.slots.filter(Boolean);
+        const hasSlottedPlayers = filledSlots.length > 0;
+        const canStart = court.slots.every(Boolean);
+
+        if (hasSlottedPlayers) {
+          // Show slots for manual reassignment
+          const teamSlots = [court.slots.slice(0, 2), court.slots.slice(2, 4)];
+          return (
+            <div className="flex flex-col flex-1">
+              <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800">
+                {teamSlots.map((team, ti) => (
+                  <div key={ti} className="px-4 py-3 flex flex-col gap-2">
+                    <div className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide">Team {ti + 1}</div>
+                    {team.map((slotPlayer, si) => {
+                      const slotIdx = ti * 2 + si;
+                      if (slotPlayer) {
+                        return (
+                          <div key={slotPlayer.id} className="flex items-center gap-2">
+                            <PlayerAvatar name={slotPlayer.name} size="sm" />
+                            <span className="flex-1 text-sm font-medium text-slate-800 dark:text-slate-100 truncate">{slotPlayer.name}</span>
+                            <button
+                              title="Remove from slot"
+                              className="text-xs text-slate-400 hover:text-red-500 transition-colors"
+                              onClick={() => setCourtSlot(court.id, slotIdx, null)}
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        );
+                      }
+                      // Empty slot — open AssignModal to pick a player
+                      return (
+                        <div key={`empty-${slotIdx}`} className="flex items-center gap-2">
+                          <div className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-600 shrink-0" />
+                          <button
+                            className="flex-1 text-xs border border-dashed border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-slate-400 dark:text-slate-500 hover:border-blue-400 hover:text-blue-500 transition-colors text-left"
+                            onClick={() => setAssignSlot(slotIdx)}
+                          >
+                            + assign player
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+              <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex gap-2">
+                <button
+                  className="px-5 py-1.5 bg-green-600 hover:bg-green-700 disabled:opacity-40 text-white rounded-lg text-sm font-semibold transition-colors"
+                  disabled={!canStart}
+                  onClick={() => startMatch(court.id)}
+                >
+                  ▶ Start Match
+                </button>
+                {!canStart && (
+                  <span className="text-xs text-slate-400 dark:text-slate-500 self-center">Fill all slots to start</span>
+                )}
+              </div>
+            </div>
+          );
+        }
+
+        return (
+          <div className="flex flex-col flex-1 items-center justify-center px-4 py-6 gap-3">
+            <p className="text-sm text-slate-400 dark:text-slate-500">Court is open</p>
+            <button
+              className="px-5 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-semibold transition-colors"
+              onClick={() => startMatch(court.id)}
+            >
+              ▶ Start Match
+            </button>
+          </div>
+        );
+      })()}
+      {assignSlot !== null && (
+        <AssignModal
+          courtId={court.id}
+          slotIdx={assignSlot}
+          onClose={() => setAssignSlot(null)}
+        />
       )}
     </div>
   );

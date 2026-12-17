@@ -149,7 +149,7 @@ export function SettingsTab() {
       <section className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow p-4 flex flex-col gap-3">
         <h2 className="font-semibold dark:text-white">Open-Play Fees</h2>
         <label className="flex flex-col gap-1 text-sm dark:text-gray-200">
-          Session Fee
+          {settings.splitFee ? 'Total Fee (split among checked-in players)' : 'Session Fee (per player)'}
           <div className="flex rounded border border-gray-300 dark:border-gray-600 overflow-hidden w-40">
             <input
               className="w-14 px-2 py-1 text-center bg-gray-50 dark:bg-gray-700 dark:text-white border-r border-gray-300 dark:border-gray-600 focus:outline-none text-sm"
@@ -165,6 +165,15 @@ export function SettingsTab() {
               placeholder="0"
             />
           </div>
+        </label>
+        <label className="flex items-center gap-2 text-sm dark:text-gray-200 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            className="w-4 h-4 accent-blue-600 dark:accent-lime-500 cursor-pointer"
+            checked={settings.splitFee}
+            onChange={(e) => updateSettings({ splitFee: e.target.checked })}
+          />
+          Split total fee equally among checked-in players
         </label>
       </section>
 

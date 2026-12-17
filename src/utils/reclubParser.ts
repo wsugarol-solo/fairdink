@@ -257,6 +257,8 @@ export function parsedToPlayer(
     partnersPlayed: {},
     opponentsPlayed: {},
     fixedPartnerId: null,
+    restGamesRemaining: 0,
+    queuedAt: Date.now(),
   };
 }
 

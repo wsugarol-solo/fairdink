@@ -12,9 +12,9 @@ export function LiveView() {
       {/* Header */}
       <div className="mb-8 text-center">
         <div className="flex items-center justify-center gap-3 mb-1">
-          <img src="/logo.png" alt="FairDink" className="h-10 w-10 object-contain" />
+          <img src="/logo.png" alt="DinkDeck" className="h-10 w-10 object-contain" />
           <h1 className="text-3xl font-black tracking-tight">
-            FairDink <span className="text-slate-400">Queue</span>
+            DinkDeck <span className="text-slate-400">Queue</span>
           </h1>
         </div>
         {settings.clubName && (

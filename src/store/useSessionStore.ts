@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Player, Court, Match, Settings, PaymentMethod, RatingMode, PendingCheckIn, PlayerStatus } from '../types';
-import { buildMatch, sortedEligible, lateJoinGamesPlayed } from '../engine/matchmaker';
+import { buildMatch, sortedEligible } from '../engine/matchmaker';
 import { parsedToPlayer, parseReclubText, fetchReclubMeet } from '../utils/reclubParser';
 
 function newCourt(index: number): Court {
@@ -17,11 +17,14 @@ function defaultSettings(): Settings {
     maxConsecutiveGames: 2,
     currencySymbol: '₱',
     sessionFee: 150,
+    openPlayFee: 100,
+    courtRentalFee: 50,
     clubName: '',
     sessionName: '',
     ratingsHidden: false,
     scoringMatch: false,
     gameDuration: 15,
+    splitFee: false,
   };
 }
 
@@ -50,6 +53,8 @@ function demoPlayers(): Player[] {
     partnersPlayed: {},
     opponentsPlayed: {},
     fixedPartnerId: null,
+    restGamesRemaining: 0,
+    queuedAt: Date.now(),
   }));
 }
 
@@ -81,11 +86,14 @@ export interface SessionStore {
   removePlayer: (playerId: string) => void;
   setPlayerPaid: (playerId: string, paid: boolean, method: PaymentMethod | null) => void;
   setPlayerStatus: (playerId: string, status: Player['status']) => void;
+  restPlayer: (playerId: string, games: 1 | 2) => void;
   /** Replace outPlayerId with inPlayerId on their court; outPlayer gets bumped. */
   swapPlayers: (outPlayerId: string, inPlayerId: string) => void;
   swapPair: (outTeamIds: [string, string], inPlayerIds: [string, string]) => void;
   /** Remove outPlayerId from court with no replacement; other 3 return to queue. */
   swapPlayerOut: (playerId: string, choice: 'bump' | 'sitout') => void;
+  /** Remove one player from their court slot; other 3 stay on court (slots mode) for manual reassignment. */
+  removeFromSlot: (playerId: string, choice: 'bump' | 'sitout') => void;
 
   // Court slot management
   fillCourtSlots: (courtId: string) => void;
@@ -117,6 +125,7 @@ export interface SessionStore {
   // Online check-in
   sessionCode: string;
   pendingCheckIns: PendingCheckIn[];
+  checkInPlayer: (playerId: string) => void;
   setPendingCheckIns: (entries: PendingCheckIn[]) => void;
   approveCheckIn: (entry: PendingCheckIn) => void;
   rejectCheckIn: (entryId: string) => void;
@@ -210,16 +219,12 @@ export const useSessionStore = create<SessionStore>()(
 
       addPlayer: (p) => {
         const { players } = get();
-        const active = players.filter((pl) => pl.status === 'active' || pl.status === 'playing');
-        const startGP = lateJoinGamesPlayed(active);
-        const newP: Player = { ...p, id: crypto.randomUUID(), gamesPlayed: startGP };
+        const newP: Player = { ...p, id: crypto.randomUUID(), status: 'waitlisted', gamesPlayed: 0, queuedAt: Date.now() };
         set({ players: [...players, newP] });
       },
 
       bulkAddPlayers: (names) => {
         const { players, settings } = get();
-        const active = players.filter((p) => p.status === 'active' || p.status === 'playing');
-        const startGP = lateJoinGamesPlayed(active);
         const existing = new Set(players.map((p) => p.name.toLowerCase()));
         const newPlayers: Player[] = names
           .filter((n) => n.trim() && !existing.has(n.trim().toLowerCase()))
@@ -228,8 +233,8 @@ export const useSessionStore = create<SessionStore>()(
             name: name.trim(),
             rating: 0,
             ratingMode: settings.ratingMode,
-            status: 'active' as const,
-            gamesPlayed: startGP,
+            status: 'waitlisted' as const,
+            gamesPlayed: 0,
             roundsWaited: 0,
             consecutiveGames: 0,
             manualSwapBoost: false,
@@ -242,6 +247,8 @@ export const useSessionStore = create<SessionStore>()(
             partnersPlayed: {},
             opponentsPlayed: {},
             fixedPartnerId: null,
+            restGamesRemaining: 0,
+            queuedAt: Date.now(),
           }));
         set({ players: [...players, ...newPlayers] });
       },
@@ -278,6 +285,16 @@ export const useSessionStore = create<SessionStore>()(
         }));
       },
 
+      restPlayer: (playerId, games) => {
+        set((s) => ({
+          players: s.players.map((p) =>
+            p.id === playerId
+              ? { ...p, status: 'paused' as const, restGamesRemaining: games }
+              : p,
+          ),
+        }));
+      },
+
       swapPlayers: (outPlayerId, inPlayerId) => {
         set((s) => {
           const inPlayer = s.players.find((p) => p.id === inPlayerId);
@@ -288,29 +305,54 @@ export const useSessionStore = create<SessionStore>()(
           );
           if (!outIsOnCourt) return s;
 
+          // Find if inPlayer is currently on another court (so we can pull them out of it)
+          const inPlayerCurrentCourt = s.courts.find(
+            (c) => c.activeMatch && [...c.activeMatch.team1.players, ...c.activeMatch.team2.players].some((p) => p.id === inPlayerId),
+          );
+
+          // The outPlayer takes inPlayer's slot on their court (if any), becoming 'playing' there
+          const outPlayer = s.players.find((p) => p.id === outPlayerId)!;
+
           return {
             players: s.players.map((p) => {
-              if (p.id === outPlayerId) return { ...p, status: 'active' as const, manualSwapBoost: true, consecutiveGames: 0 };
-              if (p.id === inPlayerId) return { ...p, status: 'playing' as const };
+              if (p.id === outPlayerId) {
+                // If inPlayer was on a court, outPlayer takes that spot — keep status 'playing'
+                // Otherwise outPlayer goes to queue
+                return inPlayerCurrentCourt
+                  ? { ...p, status: 'playing' as const, queuedAt: null }
+                  : { ...p, status: 'active' as const, manualSwapBoost: true, consecutiveGames: 0, queuedAt: Date.now() };
+              }
+              if (p.id === inPlayerId) return { ...p, status: 'playing' as const, queuedAt: null };
               return p;
             }),
             courts: s.courts.map((c) => {
               if (!c.activeMatch) return c;
-              const courtPlayerIds = [
-                ...c.activeMatch.team1.players,
-                ...c.activeMatch.team2.players,
-              ].map((p) => p.id);
-              if (!courtPlayerIds.includes(outPlayerId)) return c;
-              const replaceInTeam = (players: [Player, Player]): [Player, Player] =>
-                players.map((p) => p.id === outPlayerId ? { ...inPlayer, status: 'playing' as const } : p) as [Player, Player];
-              return {
-                ...c,
-                activeMatch: {
-                  ...c.activeMatch,
-                  team1: { players: replaceInTeam(c.activeMatch.team1.players) },
-                  team2: { players: replaceInTeam(c.activeMatch.team2.players) },
-                },
-              };
+              const t1Ids = c.activeMatch.team1.players.map((p) => p.id);
+              const t2Ids = c.activeMatch.team2.players.map((p) => p.id);
+
+              const outIsHere = t1Ids.includes(outPlayerId) || t2Ids.includes(outPlayerId);
+              const inIsHere = t1Ids.includes(inPlayerId) || t2Ids.includes(inPlayerId);
+
+              if (!outIsHere && !inIsHere) return c;
+
+              const replacePlayer = (players: [Player, Player], fromId: string, toPlayer: Player): [Player, Player] =>
+                players.map((p) => p.id === fromId ? { ...toPlayer, status: 'playing' as const } : p) as [Player, Player];
+
+              let { team1, team2 } = c.activeMatch;
+
+              if (outIsHere) {
+                // Replace outPlayer with inPlayer on this court
+                team1 = { players: replacePlayer(team1.players, outPlayerId, inPlayer) };
+                team2 = { players: replacePlayer(team2.players, outPlayerId, inPlayer) };
+              }
+
+              if (inIsHere && inPlayerCurrentCourt && c.id === inPlayerCurrentCourt.id) {
+                // Replace inPlayer with outPlayer on inPlayer's old court
+                team1 = { players: replacePlayer(team1.players, inPlayerId, outPlayer) };
+                team2 = { players: replacePlayer(team2.players, inPlayerId, outPlayer) };
+              }
+
+              return { ...c, activeMatch: { ...c.activeMatch, team1, team2 } };
             }),
           };
         });
@@ -326,9 +368,9 @@ export const useSessionStore = create<SessionStore>()(
 
           return {
             players: s.players.map((p) => {
-              if (p.id === out1 || p.id === out2) return { ...p, status: 'active' as const, manualSwapBoost: true, consecutiveGames: 0 };
-              if (p.id === in1Id) return { ...p, status: 'playing' as const };
-              if (p.id === in2Id) return { ...p, status: 'playing' as const };
+              if (p.id === out1 || p.id === out2) return { ...p, status: 'active' as const, manualSwapBoost: true, consecutiveGames: 0, queuedAt: Date.now() };
+              if (p.id === in1Id) return { ...p, status: 'playing' as const, queuedAt: null };
+              if (p.id === in2Id) return { ...p, status: 'playing' as const, queuedAt: null };
               return p;
             }),
             courts: s.courts.map((c) => {
@@ -372,11 +414,11 @@ export const useSessionStore = create<SessionStore>()(
             players: s.players.map((p) => {
               if (p.id === playerId) {
                 return choice === 'bump'
-                  ? { ...p, status: 'active' as const, manualSwapBoost: true, consecutiveGames: 0 }
-                  : { ...p, status: 'paused' as const, manualSwapBoost: false, consecutiveGames: 0 };
+                  ? { ...p, status: 'active' as const, manualSwapBoost: true, consecutiveGames: 0, queuedAt: Date.now() }
+                  : { ...p, status: 'paused' as const, manualSwapBoost: false, consecutiveGames: 0, queuedAt: null };
               }
               // Return the other 3 to active queue
-              if (otherIds.includes(p.id)) return { ...p, status: 'active' as const };
+              if (otherIds.includes(p.id)) return { ...p, status: 'active' as const, queuedAt: Date.now() };
               return p;
             }),
             courts: s.courts.map((c) => {
@@ -385,6 +427,48 @@ export const useSessionStore = create<SessionStore>()(
                 .some((p) => p.id === playerId);
               if (!inMatch) return c;
               return { ...c, activeMatch: null };
+            }),
+          };
+        });
+      },
+
+      removeFromSlot: (playerId, choice) => {
+        set((s) => {
+          // Find the court and activeMatch containing this player
+          let targetCourtId: string | null = null;
+          let remainingPlayers: Player[] = [];
+          for (const c of s.courts) {
+            if (!c.activeMatch) continue;
+            const all = [...c.activeMatch.team1.players, ...c.activeMatch.team2.players];
+            if (all.some((p) => p.id === playerId)) {
+              targetCourtId = c.id;
+              remainingPlayers = all.filter((p) => p.id !== playerId);
+              break;
+            }
+          }
+          if (!targetCourtId) return s;
+
+          // Build new slots: remaining 3 players fill slots 0-2, slot 3 is empty
+          const newSlots: (Player | null)[] = [
+            remainingPlayers[0] ?? null,
+            remainingPlayers[1] ?? null,
+            remainingPlayers[2] ?? null,
+            null,
+          ];
+          const remainingIds = new Set(remainingPlayers.map((p) => p.id));
+
+          return {
+            courts: s.courts.map((c) =>
+              c.id === targetCourtId ? { ...c, activeMatch: null, slots: newSlots } : c
+            ),
+            players: s.players.map((p) => {
+              if (p.id === playerId) {
+                return choice === 'bump'
+                  ? { ...p, status: 'active' as const, manualSwapBoost: true, consecutiveGames: 0, queuedAt: Date.now() }
+                  : { ...p, status: 'paused' as const, manualSwapBoost: false, consecutiveGames: 0, queuedAt: null };
+              }
+              if (remainingIds.has(p.id)) return { ...p, status: 'slotted' as const };
+              return p;
             }),
           };
         });
@@ -587,7 +671,7 @@ export const useSessionStore = create<SessionStore>()(
         set((s) => ({
           courts: s.courts.map((c) => c.id === courtId ? { ...c, activeMatch: match } : c),
           players: s.players.map((p) => {
-            if (matchIds.has(p.id)) return { ...p, status: 'playing' as const, consecutiveGames: p.consecutiveGames + 1, manualSwapBoost: false };
+            if (matchIds.has(p.id)) return { ...p, status: 'playing' as const, consecutiveGames: p.consecutiveGames + 1, manualSwapBoost: false, queuedAt: null };
             if (p.status === 'active') return { ...p, roundsWaited: p.roundsWaited + 1 };
             return p;
           }),
@@ -610,7 +694,14 @@ export const useSessionStore = create<SessionStore>()(
           matchHistory: [...s.matchHistory, match],
           players: s.players.map((p) => {
             // Rescue any slotted players stuck in a court slot back to active
-            if (p.status === 'slotted' && !allIds.has(p.id)) return { ...p, status: 'active' as const };
+            if (p.status === 'slotted' && !allIds.has(p.id)) return { ...p, status: 'active' as const, queuedAt: p.queuedAt ?? Date.now() };
+            // Decrement rest countdown; auto-rejoin with priority when it hits 0
+            if (p.status === 'paused' && p.restGamesRemaining > 0 && !allIds.has(p.id)) {
+              const next = p.restGamesRemaining - 1;
+              return next === 0
+                ? { ...p, status: 'active' as const, restGamesRemaining: 0, manualSwapBoost: true, queuedAt: Date.now() }
+                : { ...p, restGamesRemaining: next };
+            }
             if (!allIds.has(p.id)) return p;
             const inT1 = t1ids.includes(p.id);
             const won = inT1 ? t1won : !t1won;
@@ -637,6 +728,7 @@ export const useSessionStore = create<SessionStore>()(
               status: shouldRotate ? 'active' : 'active',
               gamesPlayed: p.gamesPlayed + 1,
               roundsWaited: 0,
+              queuedAt: Date.now(),
               wins: p.wins + (won ? 1 : 0),
               losses: p.losses + (won ? 0 : 1),
               pointsFor: p.pointsFor + pf,
@@ -717,8 +809,6 @@ export const useSessionStore = create<SessionStore>()(
         const { players, settings } = get();
         const result = parseReclubText(text, settings.ratingMode);
         const all = [...result.confirmed, ...result.waitlist.map((p) => ({ ...p, isWaitlist: true }))];
-        const active = players.filter((p) => p.status === 'active' || p.status === 'playing');
-        const startGP = lateJoinGamesPlayed(active);
         const existingNames = new Set(
           mode === 'replace' ? [] : players.map((p) => p.name.toLowerCase()),
         );
@@ -727,7 +817,9 @@ export const useSessionStore = create<SessionStore>()(
           .filter((pp) => !existingNames.has(pp.name.toLowerCase()))
           .map((pp) => ({
             id: crypto.randomUUID(),
-            ...parsedToPlayer(pp, settings.ratingMode, startGP),
+            ...parsedToPlayer(pp, settings.ratingMode, 0),
+            status: 'waitlisted' as const,
+            gamesPlayed: 0,
           }));
 
         if (mode === 'replace') {
@@ -754,8 +846,6 @@ export const useSessionStore = create<SessionStore>()(
         const { players, settings } = get();
         const result = await fetchReclubMeet(url, settings.ratingMode);
         const all = result.confirmed;
-        const active = players.filter((p) => p.status === 'active' || p.status === 'playing');
-        const startGP = lateJoinGamesPlayed(active);
         const existingNames = new Set(
           mode === 'replace' ? [] : players.map((p) => p.name.toLowerCase()),
         );
@@ -764,7 +854,9 @@ export const useSessionStore = create<SessionStore>()(
           .filter((pp) => !existingNames.has(pp.name.toLowerCase()))
           .map((pp) => ({
             id: crypto.randomUUID(),
-            ...parsedToPlayer(pp, settings.ratingMode, startGP),
+            ...parsedToPlayer(pp, settings.ratingMode, 0),
+            status: 'waitlisted' as const,
+            gamesPlayed: 0,
           }));
 
         if (mode === 'replace') {
@@ -783,17 +875,40 @@ export const useSessionStore = create<SessionStore>()(
         return { clubName: result.clubName, sessionTitle: result.sessionTitle, count: newPlayers.length };
       },
 
+      checkInPlayer: (playerId) => {
+        const { players } = get();
+        const active = players.filter((p) => p.status === 'active' || p.status === 'playing');
+        const startGP = active.length > 0 ? Math.min(...active.map((p) => p.gamesPlayed)) : 0;
+        set((s) => ({
+          players: s.players.map((p) =>
+            p.id === playerId && p.status === 'waitlisted'
+              ? { ...p, status: 'active', gamesPlayed: startGP }
+              : p,
+          ),
+        }));
+      },
+
       setPendingCheckIns: (entries) => set({ pendingCheckIns: entries }),
 
       approveCheckIn: (entry) => {
         const { pendingCheckIns } = get();
         set({ pendingCheckIns: pendingCheckIns.filter((e) => e.id !== entry.id) });
-        // Add as a player
         const { players, settings } = get();
         const active = players.filter((p) => p.status === 'active' || p.status === 'playing');
         const startGP = active.length > 0 ? Math.min(...active.map((p) => p.gamesPlayed)) : 0;
-        const exists = players.some((p) => p.name.toLowerCase() === entry.name.toLowerCase());
-        if (!exists) {
+        // If player already exists as waitlisted, check them in
+        const waitlisted = players.find(
+          (p) => p.name.toLowerCase() === entry.name.toLowerCase() && p.status === 'waitlisted',
+        );
+        if (waitlisted) {
+          set((s) => ({
+            players: s.players.map((p) =>
+              p.id === waitlisted.id ? { ...p, status: 'active', gamesPlayed: startGP } : p,
+            ),
+          }));
+        }
+        const exists = players.some((p) => p.name.toLowerCase() === entry.name.toLowerCase() && p.status !== 'waitlisted');
+        if (!exists && !waitlisted) {
           const newP = {
             id: crypto.randomUUID(),
             name: entry.name,
@@ -813,6 +928,8 @@ export const useSessionStore = create<SessionStore>()(
             partnersPlayed: {},
             opponentsPlayed: {},
             fixedPartnerId: null,
+            restGamesRemaining: 0,
+            queuedAt: Date.now(),
           };
           set((s) => ({ players: [...s.players, newP] }));
         }
@@ -857,7 +974,7 @@ export const useSessionStore = create<SessionStore>()(
       },
     }),
     {
-      name: 'fairdink-session',
+      name: 'dinkdeck-session',
       version: 2,
       migrate: (persisted: unknown, version: number) => {
         const s = persisted as Record<string, unknown>;

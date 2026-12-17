@@ -35,6 +35,8 @@ export function AddPlayerModal({ onClose }: Props) {
       partnersPlayed: {},
       opponentsPlayed: {},
       fixedPartnerId: null,
+      restGamesRemaining: 0,
+      queuedAt: Date.now(),
     });
     if (andAnother) {
       setName('');

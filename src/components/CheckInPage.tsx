@@ -32,9 +32,9 @@ export function CheckInPage({ sessionCode }: Props) {
       <div className="w-full max-w-sm flex flex-col items-center gap-6">
         {/* Brand */}
         <div className="flex flex-col items-center gap-2">
-          <img src="/logo.png" alt="FairDink" className="h-16 w-16 object-contain" />
+          <img src="/logo.png" alt="DinkDeck" className="h-16 w-16 object-contain" />
           <span className="font-display font-black text-2xl tracking-tight text-slate-900">
-            FairDink <span className="font-bold text-slate-400">Queue</span>
+            DinkDeck <span className="font-bold text-slate-400">Queue</span>
           </span>
           <span className="text-sm text-slate-500">Player Check-In</span>
         </div>

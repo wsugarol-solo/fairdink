@@ -29,7 +29,7 @@ export function FinalStandingsView() {
       const dataUrl = await toPng(el, { pixelRatio: 2, cacheBust: true });
       const a = document.createElement('a');
       a.href = dataUrl;
-      a.download = 'fairdink-results.png';
+      a.download = 'dinkdeck-results.png';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -48,7 +48,7 @@ export function FinalStandingsView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'fairdink-standings.csv';
+    a.download = 'dinkdeck-standings.csv';
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -60,9 +60,9 @@ export function FinalStandingsView() {
         {/* Header branding */}
         <div className="flex flex-col items-center gap-1">
           <div className="flex items-center gap-3">
-            <img src="/logo.png" alt="FairDink" className="h-10 w-10 object-contain" />
+            <img src="/logo.png" alt="DinkDeck" className="h-10 w-10 object-contain" />
             <div>
-              <div className="text-white font-bold text-xl leading-tight">Fair Dink Queue</div>
+              <div className="text-white font-bold text-xl leading-tight">DinkDeck Queue</div>
               {settings.clubName && (
                 <div className="text-green-400 text-sm font-semibold">{settings.clubName}</div>
               )}
@@ -91,27 +91,17 @@ export function FinalStandingsView() {
         </div>
 
         {/* Awards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           {awards.meetLeader && (
-            <div className="bg-yellow-900/40 border border-yellow-600 rounded-xl p-3 text-center">
-              <div className="text-2xl mb-1">🥇</div>
-              <div className="font-bold text-xs text-yellow-300">Meet Leader</div>
+            <div className="bg-yellow-900/40 border border-yellow-600 rounded-xl p-3 text-center flex-1">
+              <div className="font-bold text-xs text-yellow-300 flex items-center justify-center gap-1"><span>🥇</span> Meet Leader</div>
               <div className="text-sm font-semibold text-white">{awards.meetLeader.player.name}</div>
               <div className="text-xs text-gray-400">{awards.meetLeader.wins}W–{awards.meetLeader.losses}L</div>
             </div>
           )}
-          {awards.bestPointDiff && (
-            <div className="bg-blue-900/40 border border-blue-600 rounded-xl p-3 text-center">
-              <div className="text-2xl mb-1">📈</div>
-              <div className="font-bold text-xs text-blue-300">Best Point Diff</div>
-              <div className="text-sm font-semibold text-white">{awards.bestPointDiff.player.name}</div>
-              <div className="text-xs text-gray-400">+{awards.bestPointDiff.pointDiff}</div>
-            </div>
-          )}
           {awards.socialButterfly && (
-            <div className="bg-purple-900/40 border border-purple-600 rounded-xl p-3 text-center">
-              <div className="text-2xl mb-1">🦋</div>
-              <div className="font-bold text-xs text-purple-300">Social Butterfly</div>
+            <div className="bg-purple-900/40 border border-purple-600 rounded-xl p-3 text-center flex-1">
+              <div className="font-bold text-xs text-purple-300 flex items-center justify-center gap-1"><span>🦋</span> Social Butterfly</div>
               <div className="text-sm font-semibold text-white">{awards.socialButterfly.player.name}</div>
               <div className="text-xs text-gray-400">{awards.socialButterfly.uniquePartners} partners</div>
             </div>
@@ -156,7 +146,7 @@ export function FinalStandingsView() {
         </div>
 
         {/* Footer watermark */}
-        <div className="text-center text-gray-600 text-xs">fairdink.app</div>
+        <div className="text-center text-gray-600 text-xs">dinkdeck.app</div>
       </div>
 
       {/* Actions */}
