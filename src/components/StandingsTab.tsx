@@ -30,7 +30,7 @@ export function StandingsTab() {
 
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
         {rows.length === 0 ? (
-          <div className="text-center py-10 text-sm text-slate-400 dark:text-slate-500">No standings yet.</div>
+          <div className="text-center py-4 text-sm text-slate-400 dark:text-slate-500">No standings yet.</div>
         ) : (
           <table className="w-full text-sm">
             <thead>
