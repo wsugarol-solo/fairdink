@@ -83,7 +83,7 @@ export default function App() {
       )}
       <Header />
 
-      <div className="sticky top-[86px] z-25 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 py-1.5 flex items-center justify-start gap-2">
+      <div className="sticky top-[64px] z-25 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 py-1.5 flex items-center justify-start gap-2">
         <button
           className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 transition-colors"
           onClick={() => window.open(checkInUrl, '_blank')}
@@ -111,7 +111,7 @@ export default function App() {
         </button>
       </div>
 
-      <nav className="sticky top-[122px] z-20 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 flex items-center gap-0 overflow-x-hidden">
+      <nav className="sticky top-[100px] z-20 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 flex items-center gap-0 overflow-x-hidden">
         <div className="flex items-center overflow-x-auto scrollbar-none shrink min-w-0">
         {tabs.map((t) => (
           <button
