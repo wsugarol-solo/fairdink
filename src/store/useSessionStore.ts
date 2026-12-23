@@ -86,7 +86,7 @@ export interface SessionStore {
   removePlayer: (playerId: string) => void;
   setPlayerPaid: (playerId: string, paid: boolean, method: PaymentMethod | null) => void;
   setPlayerStatus: (playerId: string, status: Player['status']) => void;
-  restPlayer: (playerId: string, games: 1 | 2) => void;
+  restPlayer: (playerId: string) => void;
   /** Replace outPlayerId with inPlayerId on their court; outPlayer gets bumped. */
   swapPlayers: (outPlayerId: string, inPlayerId: string) => void;
   swapPair: (outTeamIds: [string, string], inPlayerIds: [string, string]) => void;
@@ -285,11 +285,11 @@ export const useSessionStore = create<SessionStore>()(
         }));
       },
 
-      restPlayer: (playerId, games) => {
+      restPlayer: (playerId) => {
         set((s) => ({
           players: s.players.map((p) =>
             p.id === playerId
-              ? { ...p, status: 'paused' as const, restGamesRemaining: games }
+              ? { ...p, status: 'paused' as const, restGamesRemaining: 0 }
               : p,
           ),
         }));
@@ -695,13 +695,7 @@ export const useSessionStore = create<SessionStore>()(
           players: s.players.map((p) => {
             // Rescue any slotted players stuck in a court slot back to active
             if (p.status === 'slotted' && !allIds.has(p.id)) return { ...p, status: 'active' as const, queuedAt: p.queuedAt ?? Date.now() };
-            // Decrement rest countdown; auto-rejoin with priority when it hits 0
-            if (p.status === 'paused' && p.restGamesRemaining > 0 && !allIds.has(p.id)) {
-              const next = p.restGamesRemaining - 1;
-              return next === 0
-                ? { ...p, status: 'active' as const, restGamesRemaining: 0, manualSwapBoost: true, queuedAt: Date.now() }
-                : { ...p, restGamesRemaining: next };
-            }
+            // Paused players stay resting until manually re-activated
             if (!allIds.has(p.id)) return p;
             const inT1 = t1ids.includes(p.id);
             const won = inT1 ? t1won : !t1won;

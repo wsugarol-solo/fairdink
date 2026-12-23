@@ -26,7 +26,7 @@ export function FinalStandingsView() {
     const el = cardRef.current;
     if (!el) return;
     try {
-      const dataUrl = await toPng(el, { pixelRatio: 2, cacheBust: true });
+      const dataUrl = await toPng(el, { pixelRatio: 2, cacheBust: true, includeQueryParams: true });
       const a = document.createElement('a');
       a.href = dataUrl;
       a.download = 'dinkdeck-results.png';
@@ -60,9 +60,9 @@ export function FinalStandingsView() {
         {/* Header branding */}
         <div className="flex flex-col items-center gap-1">
           <div className="flex items-center gap-3">
-            <img src="/logo.png" alt="DinkDeck" className="h-10 w-10 object-contain" />
+            <img src={`${window.location.origin}/logo.png`} alt="DinkDeck" className="h-10 w-10 object-contain" crossOrigin="anonymous" />
             <div>
-              <div className="text-white font-bold text-xl leading-tight">DinkDeck Queue</div>
+              <div className="text-white font-bold text-xl leading-tight">DinkDeck</div>
               {settings.clubName && (
                 <div className="text-green-400 text-sm font-semibold">{settings.clubName}</div>
               )}

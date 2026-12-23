@@ -97,7 +97,7 @@ export function CourtCard({ court, onSwapPlayer, onRemoveCourt }: Props) {
             ))}
           </div>
 
-          <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex gap-2 items-center flex-wrap">
+          <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex gap-2 items-center flex-wrap justify-center">
             {!showResult ? (
               <button
                 className="px-4 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-sm font-semibold transition-colors"

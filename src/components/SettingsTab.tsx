@@ -182,7 +182,7 @@ export function SettingsTab() {
         <h2 className="font-semibold dark:text-white">Import from Reclub.co</h2>
         <input
           className="border dark:border-gray-600 rounded px-3 py-2 text-sm bg-transparent dark:text-white"
-          placeholder="https://reclub.co/m/T53O1W"
+          placeholder="T53O1W or https://reclub.co/m/T53O1W"
           value={reclubUrl}
           onChange={(e) => { setReclubUrl(e.target.value); setReclubStatus(null); }}
           onKeyDown={(e) => e.key === 'Enter' && handleReclubImport()}

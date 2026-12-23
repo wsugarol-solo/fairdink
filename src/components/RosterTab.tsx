@@ -161,7 +161,7 @@ export function RosterTab() {
                       <button className="text-xs text-green-600 dark:text-green-400 hover:underline font-medium" onClick={(e) => { e.stopPropagation(); setPlayerStatus(p.id, 'active'); }}>Rejoin</button>
                     ) : p.status === 'active' ? (
                       <>
-                        <button className="text-xs px-2 py-0.5 rounded font-semibold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors" onClick={(e) => { e.stopPropagation(); restPlayer(p.id, 1); }}>Rest</button>
+                        <button className="text-xs px-2 py-0.5 rounded font-semibold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors" onClick={(e) => { e.stopPropagation(); restPlayer(p.id); }}>Rest</button>
                       </>
                     ) : null}
                     <button className="text-xs px-2 py-0.5 rounded font-semibold bg-red-100 dark:bg-red-900/30 text-red-500 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-900/50 ml-1 transition-colors" onClick={(e) => { e.stopPropagation(); removePlayer(p.id); }}>✕</button>
@@ -172,7 +172,7 @@ export function RosterTab() {
                       p.status === 'slotted' ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400' :
                       'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                     }`}>
-                      {p.status === 'playing' ? 'On Court' : p.status === 'slotted' ? 'In Slot' : p.restGamesRemaining > 0 ? `Resting (${p.restGamesRemaining}g left)` : 'Paused'}
+                      {p.status === 'playing' ? 'On Court' : p.status === 'slotted' ? 'In Slot' : 'Resting'}
                     </span>
                   )}
                 </div>

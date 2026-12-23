@@ -61,7 +61,7 @@ export function Header() {
     <>
       <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-sm px-4 py-3">
         <div className="flex items-center justify-between">
-          <div className="flex flex-col items-center text-center gap-1 flex-1">
+          <div className="flex flex-col items-start text-left gap-1 flex-1">
             <div className="flex items-center gap-2">
               <img src="/logo.png" alt="DinkDeck" className="h-10 w-10 object-contain" />
               <span className="font-display font-black text-2xl leading-tight tracking-tight text-slate-900 dark:text-white">

@@ -90,7 +90,7 @@ export function parseReclubText(text: string, ratingMode: RatingMode): ReclubPar
 
 function extractMeetCode(input: string): string {
   const m = input.trim().match(/(?:reclub\.co\/m\/|^)([A-Z0-9]{4,8})$/i);
-  if (!m) throw new Error('Paste a Reclub meet link, e.g. https://reclub.co/m/T53O1W');
+  if (!m) throw new Error('Enter a Reclub meet code (e.g. T53O1W) or full link (https://reclub.co/m/T53O1W)');
   return m[1].toUpperCase();
 }
 

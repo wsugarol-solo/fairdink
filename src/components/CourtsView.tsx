@@ -203,7 +203,7 @@ const clearPlayers = useSessionStore((s) => s.clearPlayers);
                     <button
                       className="text-xs px-1.5 py-0.5 rounded font-semibold bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"
                       title="Rest player"
-                      onClick={() => restPlayer(p.id, 1)}
+                      onClick={() => restPlayer(p.id)}
                     >Rest</button>
                     <button
                       className="text-slate-300 dark:text-slate-600 hover:text-red-500 dark:hover:text-red-400 transition-colors text-base leading-none px-1"
@@ -225,19 +225,15 @@ const clearPlayers = useSessionStore((s) => s.clearPlayers);
             <div className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-2">Resting ({paused.length})</div>
             <div className="flex flex-wrap gap-2">
               {paused.map((p) => (
-                <div key={p.id} className="flex items-center gap-1.5 text-xs bg-slate-100 dark:bg-slate-800 rounded-full px-2 py-1">
+                <button
+                  key={p.id}
+                  className="flex items-center gap-1.5 text-xs bg-slate-100 dark:bg-slate-800 rounded-full px-2 py-1 hover:bg-green-100 dark:hover:bg-green-900/40 transition-colors cursor-pointer"
+                  title="Tap to rejoin queue"
+                  onClick={() => setPlayerStatus(p.id, 'active')}
+                >
                   <PlayerAvatar name={p.name} size="sm" />
                   <span className="text-slate-700 dark:text-slate-300 font-medium">{p.name}</span>
-                  {p.restGamesRemaining > 0 && (
-                    <span className="text-amber-600 dark:text-amber-400 font-semibold">{p.restGamesRemaining}g</span>
-                  )}
-                  <button
-                    className="text-green-600 dark:text-green-400 hover:underline font-semibold"
-                    onClick={() => setPlayerStatus(p.id, 'active')}
-                  >
-                    ▶
-                  </button>
-                </div>
+                </button>
               ))}
             </div>
           </div>

@@ -1,9 +1,11 @@
 import { useSessionStore } from '../store/useSessionStore';
+import { computeStandings } from '../engine/standings';
 
 export function LiveView() {
   const courts = useSessionStore((s) => s.courts);
   const settings = useSessionStore((s) => s.settings);
   const players = useSessionStore((s) => s.players);
+  const rows = computeStandings(players, 'wins');
 
   const waiting = players.filter((p) => p.status === 'active');
 
@@ -14,7 +16,7 @@ export function LiveView() {
         <div className="flex items-center justify-center gap-3 mb-1">
           <img src="/logo.png" alt="DinkDeck" className="h-10 w-10 object-contain" />
           <h1 className="text-3xl font-black tracking-tight">
-            DinkDeck <span className="text-slate-400">Queue</span>
+            DinkDeck
           </h1>
         </div>
         {settings.clubName && (
@@ -61,6 +63,39 @@ export function LiveView() {
           </div>
         ))}
       </div>
+
+      {/* Live Standings */}
+      {rows.some((r) => r.gamesPlayed > 0) && (
+        <div className="bg-slate-800 rounded-xl p-4 border border-slate-700 mb-6">
+          <h2 className="text-sm font-bold text-slate-300 uppercase tracking-widest mb-3">
+            Standings
+          </h2>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-xs text-slate-500 border-b border-slate-700">
+                <th className="text-left pb-2 font-semibold">#</th>
+                <th className="text-left pb-2 font-semibold">Player</th>
+                <th className="text-center pb-2 font-semibold">GP</th>
+                <th className="text-center pb-2 font-semibold">W–L</th>
+                <th className="text-center pb-2 font-semibold">+/–</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={r.player.id} className="border-t border-slate-700/50">
+                  <td className="py-1.5 pr-2 text-slate-500 text-xs">{i + 1}</td>
+                  <td className="py-1.5 font-semibold text-white">{r.player.name}</td>
+                  <td className="py-1.5 text-center text-slate-300">{r.gamesPlayed}</td>
+                  <td className="py-1.5 text-center text-slate-300">{r.wins}–{r.losses}</td>
+                  <td className={`py-1.5 text-center font-semibold ${r.pointDiff > 0 ? 'text-green-400' : r.pointDiff < 0 ? 'text-red-400' : 'text-slate-500'}`}>
+                    {r.pointDiff > 0 ? `+${r.pointDiff}` : r.pointDiff}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {/* Waiting queue */}
       {waiting.length > 0 && (
